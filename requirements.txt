@@ -14,3 +14,4 @@ google-cloud-secret-manager>=2.20,<3
 lxml>=5,<7
 cryptography>=44,<50
 XlsxWriter
+google-cloud-storage>=3,<4

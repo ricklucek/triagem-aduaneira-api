@@ -1,0 +1,8 @@
+[
+  {
+    "origin": ["https://www.portalcl.online", "http://localhost:3000", "http://127.0.0.1:3000"],
+    "method": ["GET", "HEAD", "POST"],
+    "responseHeader": ["Content-Type", "ETag"],
+    "maxAgeSeconds": 3600
+  }
+]

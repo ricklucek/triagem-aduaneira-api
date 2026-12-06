@@ -699,6 +699,8 @@ def list_scope_versions(scope_id: str):
 @scope_bp.delete("/<scope_id>")
 @auth_required
 def delete_scope(scope_id: str):
+    from app.services.scope_attachments import detach_scope_attachments
+
     processor = _processor()
     scope = processor.get_scope_for_current_user(scope_id, for_update=True)
     ensure_scope_writable(scope)
@@ -713,6 +715,7 @@ def delete_scope(scope_id: str):
         after_state=None,
     )
     db.session.flush()
+    detach_scope_attachments(scope)
     db.session.delete(scope)
     db.session.commit()
     return "", 204

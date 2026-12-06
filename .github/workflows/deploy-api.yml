@@ -37,7 +37,17 @@ jobs:
           docker push gcr.io/${{ secrets.GCP_PROJECT_ID }}/${{ env.SERVICE_NAME }}:${{ github.sha }}
 
       - name: Deploy to Cloud Run
+        env:
+          ATTACHMENTS_BUCKET: ${{ vars.SCOPE_ATTACHMENTS_BUCKET }}
+          ATTACHMENTS_SIGNER_EMAIL: ${{ vars.SCOPE_ATTACHMENTS_SIGNER_EMAIL }}
         run: |
+          attachment_env=""
+          if [ -n "$ATTACHMENTS_BUCKET" ]; then
+            attachment_env=",SCOPE_ATTACHMENTS_BUCKET=$ATTACHMENTS_BUCKET"
+          fi
+          if [ -n "$ATTACHMENTS_SIGNER_EMAIL" ]; then
+            attachment_env="$attachment_env,SCOPE_ATTACHMENTS_SIGNER_EMAIL=$ATTACHMENTS_SIGNER_EMAIL"
+          fi
           gcloud run deploy ${{ env.SERVICE_NAME }} \
             --image gcr.io/${{ secrets.GCP_PROJECT_ID }}/${{ env.SERVICE_NAME }}:${{ github.sha }} \
             --region ${{ env.REGION }} \
@@ -47,6 +57,6 @@ jobs:
             --network-tags=run-backend \
             --subnet=run-subnet \
             --vpc-egress=private-ranges-only \
-            --update-env-vars "${{ env.ENV_VARS }},GOOGLE_CLOUD_PROJECT=${{ secrets.GCP_PROJECT_ID }},PORTAL_UNICO_SECRET_VERSION=latest" \
+            --update-env-vars "${{ env.ENV_VARS }},GOOGLE_CLOUD_PROJECT=${{ secrets.GCP_PROJECT_ID }},PORTAL_UNICO_SECRET_VERSION=latest${attachment_env}" \
             --update-secrets ${{ env.SECRETS }} \
             --allow-unauthenticated 
