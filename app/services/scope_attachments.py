@@ -4,6 +4,7 @@ import unicodedata
 from uuid import uuid4
 
 from flask import current_app
+from lxml import etree
 from sqlalchemy import or_
 
 from app.extensions import db
@@ -14,6 +15,7 @@ from .scope_attachment_storage import AttachmentError, attachment_storage
 
 FILE_TYPES = {
     ".pdf": "application/pdf",
+    ".xml": "application/xml",
     ".xls": "application/vnd.ms-excel",
     ".xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
     ".csv": "text/csv",
@@ -140,6 +142,10 @@ def _validate_content(row, info):
         )
     head = info["head"]
     extension = PurePosixPath(row.original_name).suffix.lower()
+    if extension == ".xml":
+        # XML has multiple valid encodings and may omit its declaration.
+        # Validate the entire pinned object below, not just the first 512 bytes.
+        return
     signatures = {
         ".pdf": head.startswith(b"%PDF-"),
         ".png": head.startswith(b"\x89PNG\r\n\x1a\n"),
@@ -159,6 +165,58 @@ def _validate_content(row, info):
         raise AttachmentError(
             "O conteúdo do arquivo não corresponde ao formato informado.",
             "invalid_file_content",
+        )
+
+
+class _XMLAttachmentTarget:
+    """Validate syntax without constructing a document tree in memory."""
+
+    def start(self, tag, attributes):
+        pass
+
+    def end(self, tag):
+        pass
+
+    def data(self, data):
+        pass
+
+    def doctype(self, name, public_id, system_id):
+        raise ValueError("DTD is not supported for attachments")
+
+    def close(self):
+        pass
+
+
+def _validate_xml(chunks, expected_size):
+    parser = etree.XMLParser(
+        target=_XMLAttachmentTarget(),
+        resolve_entities=False,
+        load_dtd=False,
+        no_network=True,
+        huge_tree=False,
+        recover=False,
+    )
+    total = 0
+    try:
+        for chunk in chunks:
+            total += len(chunk)
+            if total > expected_size:
+                raise AttachmentError(
+                    "O arquivo recebido não corresponde ao envio autorizado.",
+                    "upload_mismatch",
+                )
+            parser.feed(chunk)
+        parser.close()
+    except (etree.XMLSyntaxError, ValueError) as exc:
+        if isinstance(exc, AttachmentError):
+            raise
+        raise AttachmentError(
+            "Arquivo XML inválido. Envie um XML bem formado, sem declaração DTD.",
+            "invalid_file_content",
+        ) from None
+    if total != expected_size:
+        raise AttachmentError(
+            "O arquivo recebido não corresponde ao envio autorizado.", "upload_mismatch"
         )
 
 
@@ -198,6 +256,8 @@ def complete_upload(scope, row, user):
     storage = attachment_storage()
     info = storage.inspect(row)
     _validate_content(row, info)
+    if PurePosixPath(row.original_name).suffix.lower() == ".xml":
+        _validate_xml(storage.read_chunks(row, info["generation"]), row.size_bytes)
     row.generation = storage.promote(row, info["generation"])
     row.status, row.uploaded_at = "ready", datetime.utcnow()
     audit_attachment(scope, row, user)

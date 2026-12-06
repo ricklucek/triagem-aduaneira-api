@@ -1,7 +1,9 @@
 import base64
 import json
+from io import BytesIO
 from types import SimpleNamespace
 from urllib.parse import parse_qs, urlparse
+from unittest.mock import Mock
 
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
@@ -71,3 +73,19 @@ def test_metadata_credentials_use_iam_signing_without_private_key():
             "service_account_email": "runtime@example.invalid",
             "access_token": "test-token",
         }
+
+
+def test_streamed_validation_reads_bounded_chunks_from_the_pinned_generation():
+    backend = GCSAttachmentStorage.__new__(GCSAttachmentStorage)
+    backend.client = Mock()
+    content = b"<documento>" + b"a" * (150 * 1024) + b"</documento>"
+    blob = backend.client.bucket.return_value.blob.return_value
+    blob.open.return_value = BytesIO(content)
+    row = SimpleNamespace(bucket="private-bucket", upload_key="pending/file.xml")
+    chunks = list(backend.read_chunks(row, "123"))
+    assert b"".join(chunks) == content
+    assert len(chunks) > 1 and max(map(len, chunks)) <= 64 * 1024
+    backend.client.bucket.return_value.blob.assert_called_once_with(
+        "pending/file.xml", generation=123
+    )
+    assert blob.open.call_args.kwargs["if_generation_match"] == 123

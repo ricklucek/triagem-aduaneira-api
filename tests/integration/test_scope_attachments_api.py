@@ -53,6 +53,11 @@ class FakeStorage:
         self.final[row.object_key] = deepcopy(self.pending[row.upload_key])
         return "321"
 
+    def read_chunks(self, row, generation):
+        content = self.pending[row.upload_key]["content"]
+        for start in range(0, len(content), 17):
+            yield content[start : start + 17]
+
     def delete_pending(self, row):
         self.pending.pop(row.upload_key, None)
 
@@ -427,4 +432,72 @@ def test_configured_api_cors_allows_local_upload_but_not_unlisted_origins(api):
             path, headers={**headers, "Origin": "https://other.example.invalid"}
         ).headers.get("Access-Control-Allow-Origin")
         is None
+    )
+
+
+@pytest.mark.parametrize(
+    "content",
+    [
+        b'<?xml version="1.0" encoding="UTF-8"?><nfeProc xmlns="http://www.portalfiscal.inf.br/nfe"><NFe/></nfeProc>',
+        "<documento><descricao>Importação</descricao></documento>".encode(),
+        b"\xef\xbb\xbf<documento/>",
+        '<?xml version="1.0" encoding="UTF-16"?><documento>Importação</documento>'.encode(
+            "utf-16"
+        ),
+        '<?xml version="1.0" encoding="ISO-8859-1"?><documento>Importação</documento>'.encode(
+            "iso-8859-1"
+        ),
+    ],
+)
+def test_xml_upload_accepts_namespaces_encodings_and_case_insensitive_extension(
+    api, content
+):
+    _, http, storage, _, _, headers = api
+    row = uploaded(api, name="Nota Fiscal.XML", size=len(content))
+    storage.pending[row.upload_key].update(head=content[:512], content=content)
+    assert row.content_type == "application/xml"
+    assert complete(api, row).status_code == 200
+    assert row.status == "ready" and row.generation == "321"
+    assert storage.final[row.object_key]["content"] == content
+    path = f"/scopes/{row.scope_id}/attachments"
+    result = http.get(path, headers=headers["operator"]).get_json()
+    assert ".xml" in result["limits"]["extensions"]
+    assert result["items"][0]["content_type"] == "application/xml"
+    assert (
+        http.get(f"{path}/{row.id}/download", headers=headers["operator"]).status_code
+        == 200
+    )
+    assert (
+        http.get(
+            f"{path}/{row.id}/download?preview=true", headers=headers["operator"]
+        ).status_code
+        == 400
+    )
+
+
+@pytest.mark.parametrize(
+    "content",
+    [
+        b"not an XML file",
+        b"<documento><item></documento>",
+        b"<documento>" + b"a" * 1024 + b"</invalido>",
+        b'<!DOCTYPE documento SYSTEM "https://example.invalid/external.dtd"><documento/>',
+        b'<!DOCTYPE documento [<!ENTITY secret SYSTEM "file:///etc/passwd">]><documento>&secret;</documento>',
+        b'<!DOCTYPE documento [<!ENTITY nested "content">]><documento>&nested;</documento>',
+    ],
+)
+def test_invalid_xml_and_dtd_are_rejected_without_confirming_attachment(api, content):
+    _, http, storage, _, _, headers = api
+    row = uploaded(api, name="arquivo.xml", size=len(content))
+    storage.pending[row.upload_key].update(head=content[:512], content=content)
+    response = complete(api, row)
+    assert response.status_code == 400
+    assert response.get_json()["error"] == "invalid_file_content"
+    assert row.status == "pending" and row.generation is None
+    assert not storage.final
+    assert (
+        http.get(
+            f"/scopes/{row.scope_id}/attachments", headers=headers["admin"]
+        ).get_json()["items"]
+        == []
     )
