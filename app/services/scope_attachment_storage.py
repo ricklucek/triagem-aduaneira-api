@@ -82,6 +82,21 @@ class GCSAttachmentStorage:
             "head": head,
         }
 
+    def read_chunks(self, row, generation):
+        blob = self.client.bucket(row.bucket).blob(
+            row.upload_key, generation=int(generation)
+        )
+        with blob.open(
+            "rb",
+            chunk_size=64 * 1024,
+            if_generation_match=int(generation),
+            raw_download=True,
+            timeout=20,
+            retry=None,
+        ) as stream:
+            while chunk := stream.read(64 * 1024):
+                yield chunk
+
     def promote(self, row, generation):
         bucket = self.client.bucket(row.bucket)
         source = bucket.blob(row.upload_key, generation=int(generation))

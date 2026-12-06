@@ -6,7 +6,7 @@
 - Leitura/download: usuários que já podem consultar o escopo, respeitando organização e privacidade dos rascunhos. Escopos inativos continuam restritos a admins e somente para consulta/download.
 - Anexos pertencem ao escopo atual, fora do JSON do formulário e das versões de publicação. Enviar/remover um arquivo não publica uma versão nem modifica o rascunho. Histórico registra inclusão/remoção e não permite reverter arquivos.
 - Até 10 arquivos por seleção, 25 MiB por arquivo e 100 anexos por escopo (incluindo reservas de upload válidas). Limites ajustáveis por `SCOPE_ATTACHMENTS_MAX_BATCH`, `SCOPE_ATTACHMENTS_MAX_BYTES` e `SCOPE_ATTACHMENTS_MAX_FILES`.
-- PDF, XLS/XLSX, CSV, TXT, DOC/DOCX, PPT/PPTX, JPEG, PNG e WebP. Validação de extensão, tamanho, Content-Type e assinatura inicial do conteúdo. Não é uma análise antivírus ou validação integral dos documentos Office.
+- PDF, XML, XLS/XLSX, CSV, TXT, DOC/DOCX, PPT/PPTX, JPEG, PNG e WebP. Validação de extensão, tamanho, Content-Type e assinatura inicial do conteúdo. Para XML, o conteúdo inteiro da geração recebida é validado em blocos, sem montar uma árvore em memória, sem resolver entidades ou acessar recursos externos; DTD não é permitido. São aceitos XMLs com ou sem declaração, namespaces e encodings suportados pelo parser, incluindo UTF-8, UTF-16 e ISO-8859-1. Não há validação de leiaute fiscal/XSD, análise antivírus ou validação integral dos documentos Office.
 
 ## Fluxo
 
