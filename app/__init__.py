@@ -12,7 +12,7 @@ def create_app(config_object=Config):
 
     CORS(
         app,
-        resources={r"/*": {"origins": "https://www.portalcl.online"}},
+        resources={r"/*": {"origins": app.config.get("CORS_ORIGINS", ["https://www.portalcl.online"])}},
         allow_headers=["Content-Type", "Authorization"],
         methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
     )
@@ -22,6 +22,7 @@ def create_app(config_object=Config):
     from .routes.auth_routes import auth_bp
     from .routes.dashboard_routes import dashboard_bp
     from .routes.scope_routes import scope_bp
+    from .routes.scope_attachment_routes import scope_attachment_bp
     from .routes.user_routes import user_bp
     from .routes.admin_routes import admin_bp
     from .routes.prepostos import prepostos_bp
@@ -43,6 +44,7 @@ def create_app(config_object=Config):
 
     app.register_blueprint(auth_bp)
     app.register_blueprint(scope_bp)
+    app.register_blueprint(scope_attachment_bp)
     app.register_blueprint(dashboard_bp)
     app.register_blueprint(user_bp)
     app.register_blueprint(admin_bp)
@@ -63,9 +65,11 @@ def create_app(config_object=Config):
 
     from .scope_cnae_cli import scope_cnae_cli
     from .preposto_catalog_cli import preposto_catalog_cli
+    from .scope_attachment_cli import scope_attachment_cli
 
     app.cli.add_command(scope_cnae_cli)
     app.cli.add_command(preposto_catalog_cli)
+    app.cli.add_command(scope_attachment_cli)
 
     @app.get("/health")
     def health():
