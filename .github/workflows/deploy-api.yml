@@ -8,7 +8,7 @@ on:
 env:
   SERVICE_NAME: ta-api
   REGION: southamerica-east1
-  ENV_VARS: DB_HOST=10.10.1.2,DB_PORT=5432,DB_NAME=appdb,DB_USER=appuser,JWT_ACCESS_EXPIRES_SECONDS=3600
+  ENV_VARS: JWT_ACCESS_EXPIRES_SECONDS=3600
   SECRETS: DB_PASSWORD=DB_PASSWORD:latest,SECRET_KEY=SECRET_KEY:latest
 
 jobs:
@@ -40,6 +40,17 @@ jobs:
         env:
           ATTACHMENTS_BUCKET: ${{ vars.SCOPE_ATTACHMENTS_BUCKET }}
           ATTACHMENTS_SIGNER_EMAIL: ${{ vars.SCOPE_ATTACHMENTS_SIGNER_EMAIL }}
+          DATABASE_URL_SECRET: ${{ vars.DATABASE_URL_SECRET }}
+          DB_HOST: ${{ vars.DB_HOST }}
+          DB_PORT: ${{ vars.DB_PORT }}
+          DB_NAME: ${{ vars.DB_NAME }}
+          DB_USER: ${{ vars.DB_USER }}
+          DB_SSLMODE: ${{ vars.DB_SSLMODE }}
+          DB_POOL_MODE: ${{ vars.DB_POOL_MODE }}
+          DB_CONNECT_TIMEOUT: ${{ vars.DB_CONNECT_TIMEOUT }}
+          DB_POOL_SIZE: ${{ vars.DB_POOL_SIZE }}
+          DB_MAX_OVERFLOW: ${{ vars.DB_MAX_OVERFLOW }}
+          DB_POOL_TIMEOUT: ${{ vars.DB_POOL_TIMEOUT }}
         run: |
           attachment_env=""
           if [ -n "$ATTACHMENTS_BUCKET" ]; then
@@ -47,6 +58,25 @@ jobs:
           fi
           if [ -n "$ATTACHMENTS_SIGNER_EMAIL" ]; then
             attachment_env="$attachment_env,SCOPE_ATTACHMENTS_SIGNER_EMAIL=$ATTACHMENTS_SIGNER_EMAIL"
+          fi
+          database_env=""
+          for name in DB_HOST DB_PORT DB_NAME DB_USER DB_SSLMODE DB_POOL_MODE DB_CONNECT_TIMEOUT DB_POOL_SIZE DB_MAX_OVERFLOW DB_POOL_TIMEOUT; do
+            value="${!name}"
+            if [ -n "$value" ]; then
+              if [[ "$value" == *","* || "$value" == *$'\n'* ]]; then
+                echo "Configuração inválida: $name" >&2
+                exit 1
+              fi
+              database_env="$database_env,$name=$value"
+            fi
+          done
+          runtime_secrets="$SECRETS"
+          if [ -n "$DATABASE_URL_SECRET" ]; then
+            if ! [[ "$DATABASE_URL_SECRET" =~ ^[A-Za-z0-9_-]+:(latest|[0-9]+)$ ]]; then
+              echo "DATABASE_URL_SECRET deve indicar NOME_DO_SECRET:VERSAO." >&2
+              exit 1
+            fi
+            runtime_secrets="$runtime_secrets,DATABASE_URL=$DATABASE_URL_SECRET"
           fi
           gcloud run deploy ${{ env.SERVICE_NAME }} \
             --image gcr.io/${{ secrets.GCP_PROJECT_ID }}/${{ env.SERVICE_NAME }}:${{ github.sha }} \
@@ -57,6 +87,6 @@ jobs:
             --network-tags=run-backend \
             --subnet=run-subnet \
             --vpc-egress=private-ranges-only \
-            --update-env-vars "${{ env.ENV_VARS }},GOOGLE_CLOUD_PROJECT=${{ secrets.GCP_PROJECT_ID }},PORTAL_UNICO_SECRET_VERSION=latest${attachment_env}" \
-            --update-secrets ${{ env.SECRETS }} \
+            --update-env-vars "${{ env.ENV_VARS }},GOOGLE_CLOUD_PROJECT=${{ secrets.GCP_PROJECT_ID }},PORTAL_UNICO_SECRET_VERSION=latest${attachment_env}${database_env}" \
+            --update-secrets "$runtime_secrets" \
             --allow-unauthenticated 
