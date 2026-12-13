@@ -2,7 +2,7 @@ from datetime import datetime
 
 from sqlalchemy.dialects.postgresql import UUID
 
-from sqlalchemy import Boolean, Column, DateTime, ForeignKey, String, Text, UniqueConstraint
+from sqlalchemy import Boolean, Column, DateTime, ForeignKey, Integer, JSON, String, Text, UniqueConstraint
 from sqlalchemy.orm import relationship
 
 from app.models.utils import PasswordMixin, TimestampMixin, uuid_pk
@@ -49,6 +49,19 @@ class User(PasswordMixin, TimestampMixin, Base):
         lazy="selectin",
         cascade="all, delete-orphan",
     )
+
+
+class DirectoryPreference(Base):
+    __tablename__ = "directory_preferences"
+
+    organization_id = Column(UUID(as_uuid=True), ForeignKey("organizations.id", ondelete="CASCADE"), primary_key=True)
+    user_id = Column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    role = Column(String(32), primary_key=True)
+    area = Column(String(16), primary_key=True)
+    settings = Column(JSON, nullable=False)
+    revision = Column(Integer, nullable=False, default=1)
+
+    __mapper_args__ = {"version_id_col": revision}
 
 
 class AdminProfile(TimestampMixin, Base):

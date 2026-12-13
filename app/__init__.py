@@ -29,6 +29,7 @@ def create_app(config_object=Config):
     from .routes.admin_routes import admin_bp
     from .routes.prepostos import prepostos_bp
     from .routes.client_routes import client_bp
+    from .routes.directory_routes import directory_bp
     from .routes.organization_routes import organization_bp
     from .routes.client_fiscal_profile_routes import client_fiscal_profile_bp
     from .routes.fiscal_certificate_routes import fiscal_certificate_bp
@@ -52,6 +53,7 @@ def create_app(config_object=Config):
     app.register_blueprint(admin_bp)
     app.register_blueprint(prepostos_bp)
     app.register_blueprint(client_bp)
+    app.register_blueprint(directory_bp)
     app.register_blueprint(organization_bp)
     app.register_blueprint(import_process_bp)
     app.register_blueprint(provider_connection_bp)
