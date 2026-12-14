@@ -15,11 +15,11 @@ from app.models.scope import ScopeTemplate
 from app.cnae import normalize_cnae, normalize_cnae_list
 from app.scope_permissions import can_manage_scope_lifecycle
 from .scope_lifecycle import ensure_scope_writable
+from .organization_settings import get_fixed_info
 
 from ..extensions import db
 from ..models import (
     Client,
-    OrganizationSetting,
     Preposto,
     Scope,
     ScopeAssignment,
@@ -78,11 +78,6 @@ class ScopeDataProcessor:
     consultáveis em tabelas relacionais: Client, ScopeAssignment, ScopeService e
     ScopePreposto.
     """
-
-    DEFAULT_SETTINGS = {
-        "salarioMinimoVigente": 0,
-        "dadosBancariosCasco": {"banco": "", "agencia": "", "conta": ""},
-    }
 
     MANAGED_ASSIGNMENT_ROLES = {
         "RESPONSAVEL_COMERCIAL",
@@ -186,14 +181,7 @@ class ScopeDataProcessor:
         return getattr(self.current_user, "id", None)
 
     def get_admin_settings(self) -> dict:
-        if not self.organization_id:
-            return self.DEFAULT_SETTINGS.copy()
-
-        row = OrganizationSetting.query.filter_by(
-            organization_id=self.organization_id,
-            key="scope_fixed_info",
-        ).first()
-        return row.value_json if row and row.value_json else self.DEFAULT_SETTINGS.copy()
+        return get_fixed_info(self.organization_id)
 
     def normalize_draft(self, draft: dict | None) -> dict:
         normalized = apply_admin_defaults(
