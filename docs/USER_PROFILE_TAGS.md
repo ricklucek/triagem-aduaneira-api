@@ -1,10 +1,26 @@
 # Tags de perfil dos usuários
 
-Este checkpoint separa dois conceitos que antes estavam misturados:
+O perfil de acesso (`users.role`) continua definindo a navegação e as
+permissões gerais. As tags operacionais também servem para filtros e atribuições.
 
-- `users.role` continua sendo a fonte de autorização técnica;
-- tags representam funções operacionais e podem ser usadas em filtros,
-  seletores e atribuições futuras.
+## Edição individual de escopos
+
+O perfil Comercial ou a **tag de sistema Comercial ativa** (código
+`comercial`, da mesma organização) permite editar e publicar os escopos
+publicados da organização e os rascunhos do próprio usuário. Não é necessário
+ser o responsável comercial. Admin mantém o acesso aos rascunhos da equipe.
+Escopos inativos continuam bloqueados.
+
+Em Configurações → Usuários e perfis → Editar usuário, mantenha o perfil
+original, marque Comercial e salve. A permissão é recalculada pela API nas
+consultas de detalhe (`can_edit`), nas listas (`canEdit`) e em cada gravação.
+Recarregue a tela aberta para atualizar o botão. Remover ou inativar a tag
+revoga o acesso concedido por ela, mas não o de um perfil Comercial ou Admin.
+Renomear uma tag personalizada para Comercial não concede acesso.
+
+A tag por si só não concede criação, exclusão, gestão de anexos ou privilégios
+administrativos. A alteração de atribuições em massa segue a política própria
+descrita em [SCOPE_BULK_UPDATE.md](SCOPE_BULK_UPDATE.md).
 
 As tags padrão são `Admin`, `Comercial`, `Analista DA`, `Analista AE`,
 `Credenciamento` e `Operação`. Administradores podem criar outras tags para a
@@ -64,7 +80,3 @@ ORDER BY u.email, t.code;
 O endpoint de responsáveis continua fornecendo `id`, `nome`, `email`, `role` e
 `setor`, acrescentando apenas os metadados e as tags. Usuários são inativados,
 não excluídos, para preservar vínculos históricos.
-
-As tags desta etapa ainda não substituem os papéis específicos de atribuição
-dos escopos. Essa migração será feita no checkpoint do novo fluxo de alteração
-em massa, depois que os filtros de dashboard estiverem estabilizados.
