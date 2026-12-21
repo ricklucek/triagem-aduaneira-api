@@ -7,6 +7,7 @@ from sqlalchemy import or_
 
 from ..extensions import db
 from ..models import Client, Scope, ScopeAssignment, ScopeService, ServiceCatalog, User
+from ..scope_permissions import can_edit_scopes
 from .scope_processor import ScopeDataProcessor
 
 
@@ -60,6 +61,7 @@ def directory_rows(user, area):
     org_id = user.organization_id
     processor = ScopeDataProcessor(current_user=user)
     visible = processor.scope_query_for_current_user()
+    editable = can_edit_scopes(user)
     if area == "mine":
         visible = visible.filter(or_(
             Scope.created_by_id == user.id, Scope.responsible_user_id == user.id,
@@ -103,6 +105,7 @@ def directory_rows(user, area):
             mine.append("assigned")
         item = {
             "id": str(row.id), "scopeId": str(row.id), "linked": True,
+            "canEdit": editable and row.status != "archived",
             "clientId": str(row.client_id) if row.client_id else None,
             "client": row.razao_social or row.draft_name or "",
             "alias": row.nome_resumido if row.client_id else row.draft_alias,

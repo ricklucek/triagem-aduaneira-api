@@ -13,7 +13,7 @@ from ..extensions import db
 from ..models import Client, Scope, ScopeAssignment, ScopeVersion, User
 from ..schemas import ScopeBulkResponsibleSchema, ScopeListQuerySchema, ScopeSchema, UserSchema
 from ..services.scope_processor import ClientScopeConflictError, ScopeDataProcessor
-from ..scope_permissions import can_manage_scope_lifecycle
+from ..scope_permissions import can_edit_scopes, can_maintain_scope, can_manage_scope_lifecycle
 from ..services.scope_lifecycle import ScopeLifecycleError, change_scope_activity, ensure_scope_writable
 from ..services.audit_service import (
     record_scope_event,
@@ -30,6 +30,10 @@ bulk_responsible_schema = ScopeBulkResponsibleSchema()
 def handle_scope_lifecycle_error(exc):
     db.session.rollback()
     return jsonify({"error": exc.code, "message": str(exc)}), 409
+
+
+def _scope_write_forbidden():
+    return jsonify({"error": "forbidden", "message": "Você não tem permissão para esta alteração de escopo."}), 403
 
 
 def _processor() -> ScopeDataProcessor:
@@ -108,6 +112,8 @@ def get_scope_metadata():
 @scope_bp.post("")
 @auth_required
 def create_scope():
+    if not can_maintain_scope(g.current_user):
+        return _scope_write_forbidden()
     template_id = request.args.get("templateId", None)
     client_id = request.args.get("clientId", None)
     processor = _processor()
@@ -517,6 +523,7 @@ def get_scope(scope_id: str):
     return jsonify(
         {
             **scope_schema.dump(scope),
+            "can_edit": scope.status != "archived" and can_edit_scopes(g.current_user),
             "created_by": UserSchema(only=["id", "nome", "email", "role", "setor"]).dump(scope.created_by),
         }
     )
@@ -528,6 +535,8 @@ def update_scope(scope_id: str):
     processor = _processor()
     scope = processor.get_scope_for_current_user(scope_id, for_update=True)
     ensure_scope_writable(scope)
+    if not can_edit_scopes(g.current_user):
+        return _scope_write_forbidden()
     before = snapshot_scope(scope)
     normalized_draft = processor.normalize_draft(_load_scope_payload())
 
@@ -560,6 +569,8 @@ def publish_scope(scope_id: str):
     processor = _processor()
     scope = processor.get_scope_for_current_user(scope_id, for_update=True)
     ensure_scope_writable(scope)
+    if not can_edit_scopes(g.current_user):
+        return _scope_write_forbidden()
     before = snapshot_scope(scope)
     now = datetime.now()
 
@@ -704,6 +715,8 @@ def delete_scope(scope_id: str):
     processor = _processor()
     scope = processor.get_scope_for_current_user(scope_id, for_update=True)
     ensure_scope_writable(scope)
+    if not can_maintain_scope(g.current_user):
+        return _scope_write_forbidden()
     before = snapshot_scope(scope)
     record_scope_event(
         actor=g.current_user,
