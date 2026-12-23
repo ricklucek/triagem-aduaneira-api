@@ -10,11 +10,19 @@ def test_formats_cnae_code_and_value():
     )
 
 
-def test_normalizes_legacy_separator_without_guessing_missing_code():
-    assert normalize_cnae("4520-0/07 | Serviços de manutenção") == (
-        "4520-0/07 - Serviços de manutenção"
-    )
-    assert normalize_cnae("Descrição sem código") == "Descrição sem código"
+@pytest.mark.parametrize(
+    "value",
+    [
+        "46.23-1-09 - Comércio atacadista",
+        "4623-1/09 - Comércio atacadista",
+        "4623109 - Comércio atacadista",
+        "4623-1-09 - Comércio atacadista",
+        "4520-0/07 | Serviços de manutenção",
+        "Descrição sem código",
+    ],
+)
+def test_preserves_user_format_without_guessing_missing_code(value):
+    assert normalize_cnae(f"  {value}  ") == value
 
 
 def test_rejects_invalid_code():

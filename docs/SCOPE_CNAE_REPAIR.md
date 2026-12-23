@@ -1,13 +1,18 @@
 # CNAEs dos escopos
 
-Os CNAEs do cliente usam os campos textuais existentes e o formato canônico:
-
-    0000-0/00 - Descrição do CNAE
+A gravação de um escopo conserva a máscara de cada atividade informada.
+Por exemplo, `46.23-1-09`, `4623-1/09` e `4623109` podem acompanhar a
+mesma descrição. Gravar ou publicar não deve trocar a pontuação.
+A API remove espaços nas extremidades e linhas vazias dos secundários.
 
 O campo `sobreEmpresa.cnaePrincipal` contém um CNAE. O campo
 `sobreEmpresa.cnaeSecundario` contém zero ou mais CNAEs, um por linha.
 
 ## Correção dos dados existentes
+
+O reparo explícito abaixo substitui os dados pelo resultado da consulta
+no formato `0000-0/00 - Descrição`. Não é necessário executá-lo para
+aceitar o formato do cartão CNPJ no formulário.
 
 O comando consulta a BrasilAPI pelo CNPJ de cada escopo. Sem `--apply`, ele
 somente mostra o plano e não altera o banco.

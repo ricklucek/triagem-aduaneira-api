@@ -1,13 +1,6 @@
 from __future__ import annotations
 
-import re
 from typing import Any
-
-
-_CNAE_CODE = re.compile(r"^\s*(\d{4})\s*[-.]?\s*(\d)\s*[/.-]?\s*(\d{2})\s*$")
-_CNAE_VALUE = re.compile(
-    r"^\s*(?P<code>\d{4}\s*[-.]?\s*\d\s*[/.-]?\s*\d{2})\s*(?:-|\|)\s*(?P<description>.+?)\s*$"
-)
 
 
 def format_cnae_code(value: Any) -> str:
@@ -27,20 +20,13 @@ def format_cnae(value: Any, description: Any) -> str:
 
 
 def normalize_cnae(value: Any) -> str:
-    """Normaliza CNAEs já compostos e preserva textos legados sem código."""
-
-    normalized = str(value or "").strip()
-    if not normalized:
-        return ""
-    match = _CNAE_VALUE.match(normalized)
-    if not match:
-        return normalized
-    return format_cnae(match.group("code"), match.group("description"))
+    """Conserva a máscara e a descrição do escopo, inclusive em republicações."""
+    return str(value or "").strip()
 
 
 def normalize_cnae_list(value: Any) -> str:
-    lines = [line.strip() for line in str(value or "").splitlines() if line.strip()]
-    return "\n".join(normalize_cnae(line) for line in lines)
+    lines = str(value or "").splitlines()
+    return "\n".join(normalize_cnae(line) for line in lines if line.strip())
 
 
 def company_cnaes(payload: dict[str, Any]) -> tuple[str, str]:
